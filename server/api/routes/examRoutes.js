@@ -190,7 +190,10 @@ router.post('/:id/submit', auth('student'), async (req, res, next) => {
     const exam = await Exam.findById(req.params.id)
     if (!exam) return res.status(404).json({ message: 'Không tìm thấy kỳ thi' })
     const now = new Date()
-    if (now < exam.startTime || now > exam.endTime) return res.status(403).json({ message: 'Ngoài thời gian mở đề' })
+    const isAutoSubmitted = req.body.isAutoSubmitted === true
+    if (now < exam.startTime || now.getTime() > exam.endTime.getTime() + 10000) {
+      return res.status(403).json({ message: 'Ngoài thời gian mở đề' })
+    }
     const attempt = await Submission.findOne({
       examId: exam._id,
       studentId: req.user.sub,
@@ -246,7 +249,7 @@ router.post('/:id/submit', auth('student'), async (req, res, next) => {
     attempt.score = score
     attempt.totalCorrect = totalCorrect
     attempt.submittedAt = now
-    attempt.isAutoSubmitted = req.body.isAutoSubmitted || false
+    attempt.isAutoSubmitted = isAutoSubmitted
     attempt.status = 'submitted'
     await attempt.save()
     res.json({
