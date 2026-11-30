@@ -12,17 +12,36 @@ import examReducer from '../function/reducers/examReducer'
 import useTimer from '../function/hooks/useTimer'
 import formatTime from '../function/utils/formatTime'
 
+function loadDraft(attemptId, questions) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`exam-draft-${attemptId}`) || '{}')
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+    const questionById = new Map(questions.map(question => [String(question._id), question]))
+    return Object.fromEntries(Object.entries(saved).filter(([questionId, answer]) => {
+      const question = questionById.get(questionId)
+      if (!question) return false
+      const isValidOption = option => Number.isInteger(option) && option >= 0 && option < question.options.length
+      return question.type === 'multiple'
+        ? Array.isArray(answer) && answer.every(isValidOption) && new Set(answer).size === answer.length
+        : isValidOption(answer)
+    }))
+  } catch {
+    return {}
+  }
+}
+
 export function StudentDashboard() {
   const { exams, loading, error } = useActiveExams()
   const { user } = useAuth()
   const [summary, setSummary] = useState({ completed: 0, average: 0, totalMinutes: 0 })
   const [summaryLoading, setSummaryLoading] = useState(true)
+  const [summaryError, setSummaryError] = useState('')
 
   useEffect(() => {
     let active = true
     apiRequest('/api/submissions/mine/summary')
       .then(result => { if (active) setSummary(result) })
-      .catch(() => {})
+      .catch(requestError => { if (active) setSummaryError(requestError.message) })
       .finally(() => { if (active) setSummaryLoading(false) })
     return () => { active = false }
   }, [])
@@ -40,10 +59,11 @@ export function StudentDashboard() {
       </section>
       <section className="stats-grid">
         <StatCard icon="▣" value={loading ? '…' : exams.length} label="Kỳ thi đang mở" tone="blue" />
-        <StatCard icon="✓" value={summaryLoading ? '…' : summary.completed} label="Bài đã hoàn thành" tone="green" />
-        <StatCard icon="★" value={summaryLoading ? '…' : summary.average.toFixed(1)} label="Điểm trung bình" tone="orange" />
-        <StatCard icon="◷" value={summaryLoading ? '…' : `${summary.totalMinutes} phút`} label="Tổng thời gian thi" tone="purple" />
+        <StatCard icon="✓" value={summaryLoading ? '…' : summaryError ? '—' : summary.completed} label="Bài đã hoàn thành" tone="green" />
+        <StatCard icon="★" value={summaryLoading ? '…' : summaryError ? '—' : summary.average.toFixed(1)} label="Điểm trung bình" tone="orange" />
+        <StatCard icon="◷" value={summaryLoading ? '…' : summaryError ? '—' : `${summary.totalMinutes} phút`} label="Tổng thời gian thi" tone="purple" />
       </section>
+      {summaryError && <p className="login-error" role="alert">Không thể tải thống kê cá nhân: {summaryError}</p>}
       <section className="section-head">
         <div><p className="eyebrow">DÀNH CHO BẠN</p><h2>Kỳ thi sắp diễn ra</h2></div>
         <NavLink to="/student/exams">Xem tất cả →</NavLink>
@@ -127,14 +147,14 @@ function ExamSession({ id, session }) {
     questions: rawExam.questions,
   }
   const questions = exam.questions
-  const [answers, dispatch] = useReducer(examReducer, id, key => {
-    const saved = localStorage.getItem(`exam-draft-${key}`)
-    return saved ? JSON.parse(saved) : {}
-  })
+  const draftKey = `exam-draft-${session.attemptId}`
+  const reviewKey = `exam-review-${session.attemptId}`
+  const [answers, dispatch] = useReducer(examReducer, session.attemptId, key => loadDraft(key, questions))
   const [markedQuestions, setMarkedQuestions] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(`exam-review-${id}`) || '[]')
-      return Array.isArray(saved) ? saved : []
+      const saved = JSON.parse(localStorage.getItem(reviewKey) || '[]')
+      const questionIds = new Set(questions.map(question => String(question._id)))
+      return Array.isArray(saved) ? saved.filter(questionId => questionIds.has(String(questionId))) : []
     } catch {
       return []
     }
@@ -146,13 +166,16 @@ function ExamSession({ id, session }) {
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const navigate = useNavigate()
+  const durationDeadline = new Date(startTime).getTime() + exam.duration * 60 * 1000
+  const examEndTime = new Date(exam.endTime).getTime()
+  const deadline = Number.isFinite(examEndTime) ? Math.min(durationDeadline, examEndTime) : durationDeadline
   const seconds = useTimer(
-    new Date(startTime).getTime() + exam.duration * 60 * 1000,
+    deadline,
     () => { void submit(true) },
   )
 
-  useEffect(() => { localStorage.setItem(`exam-draft-${id}`, JSON.stringify(answers)) }, [answers, id])
-  useEffect(() => { localStorage.setItem(`exam-review-${id}`, JSON.stringify(markedQuestions)) }, [markedQuestions, id])
+  useEffect(() => { localStorage.setItem(draftKey, JSON.stringify(answers)) }, [answers, draftKey])
+  useEffect(() => { localStorage.setItem(reviewKey, JSON.stringify(markedQuestions)) }, [markedQuestions, reviewKey])
 
   useEffect(() => {
     const visibility = () => {
@@ -181,8 +204,8 @@ function ExamSession({ id, session }) {
         }),
       })
       setResult(response)
-      localStorage.removeItem(`exam-draft-${id}`)
-      localStorage.removeItem(`exam-review-${id}`)
+      localStorage.removeItem(draftKey)
+      localStorage.removeItem(reviewKey)
     } catch (requestError) {
       setSubmitError(requestError.message)
     } finally {
