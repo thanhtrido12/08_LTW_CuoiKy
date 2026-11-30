@@ -589,8 +589,16 @@ export function ExamManager() {
 
   async function saveExam(event) {
     event.preventDefault()
-    if (!form.title.trim() || !form.examCode.trim() || !form.subjectId || !form.questionIds.length) {
-      setError('Vui lòng nhập đủ tên, mã đề, môn học và ít nhất một câu hỏi.')
+    if (!form.title.trim() || !form.examCode.trim() || !form.subjectId) {
+      setError('Vui lòng nhập đủ tên, mã đề và môn học.')
+      return
+    }
+    if (form.startTime && form.endTime && new Date(form.endTime) <= new Date(form.startTime)) {
+      setError('Thời gian đóng đề phải sau thời gian mở đề.')
+      return
+    }
+    if (Number(form.durationMinutes) < 1 || Number(form.maxAttempts) < 1) {
+      setError('Thời lượng và số lượt thi phải lớn hơn 0.')
       return
     }
     setError('')

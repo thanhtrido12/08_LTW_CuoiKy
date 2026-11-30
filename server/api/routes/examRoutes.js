@@ -8,6 +8,45 @@ import auth from '../middleware/auth.js'
 
 const router = Router()
 
+function normalizeExam(body) {
+  const durationMinutes = Number(body.durationMinutes ?? 60)
+  const startTime = body.startTime ? new Date(body.startTime) : new Date()
+  const endTime = body.endTime
+    ? new Date(body.endTime)
+    : new Date(startTime.getTime() + (Number.isFinite(durationMinutes) ? durationMinutes : 60) * 60 * 1000)
+  return {
+    title: String(body.title || '').trim(),
+    examCode: String(body.examCode || '').trim().toUpperCase(),
+    subjectId: body.subjectId,
+    durationMinutes,
+    startTime,
+    endTime,
+    maxAttempts: Number(body.maxAttempts ?? 1),
+    isShuffled: body.isShuffled === true,
+    questions: Array.isArray(body.questions) ? body.questions : [],
+  }
+}
+
+function validateExam(exam) {
+  if (!exam.title || !exam.examCode) return 'Tên đề và mã đề là bắt buộc'
+  if (!mongoose.isValidObjectId(exam.subjectId)) return 'Môn học không hợp lệ'
+  if (!Number.isInteger(exam.durationMinutes) || exam.durationMinutes < 1) return 'Thời lượng phải là số nguyên dương'
+  if (!Number.isInteger(exam.maxAttempts) || exam.maxAttempts < 1) return 'Số lượt thi phải là số nguyên dương'
+  if (!exam.startTime || Number.isNaN(exam.startTime.getTime()) || !exam.endTime || Number.isNaN(exam.endTime.getTime())) {
+    return 'Thời gian mở và đóng đề không hợp lệ'
+  }
+  if (exam.endTime <= exam.startTime) return 'Thời gian đóng đề phải sau thời gian mở đề'
+  if (!exam.questions.length) return 'Đề thi phải có ít nhất một câu hỏi'
+  if (exam.questions.some(id => !mongoose.isValidObjectId(id))) return 'Danh sách câu hỏi không hợp lệ'
+  if (new Set(exam.questions.map(String)).size !== exam.questions.length) return 'Đề thi không được chứa câu hỏi trùng lặp'
+  return ''
+}
+
+function handleExamError(error, res, next) {
+  if (error.code === 11000) return res.status(409).json({ message: 'Mã đề thi đã tồn tại' })
+  return next(error)
+}
+
 function shuffledIndexes(length) {
   const indexes = Array.from({ length }, (_, index) => index)
   for (let index = indexes.length - 1; index > 0; index--) {
@@ -61,12 +100,12 @@ router.post('/', auth(['teacher', 'admin']), async (req, res, next) => {
   try {
     const body = req.body
     let questionIds = Array.isArray(body.questions) ? [...body.questions] : []
-    if (!body.title || !body.subjectId) {
-      return res.status(400).json({ message: 'Tên đề, môn học và danh sách câu hỏi là bắt buộc' })
-    }
     if (!questionIds.length && body.randomDistribution) {
       for (const difficulty of ['easy', 'medium', 'hard']) {
         const count = Math.max(0, Number(body.randomDistribution[difficulty] || 0))
+        if (!Number.isInteger(count)) {
+          return res.status(400).json({ message: 'Số câu bốc ngẫu nhiên phải là số nguyên không âm.' })
+        }
         const pool = await Question.find({
           subjectId: body.subjectId,
           difficulty,
@@ -83,44 +122,67 @@ router.post('/', auth(['teacher', 'admin']), async (req, res, next) => {
         questionIds.push(...shuffled.slice(0, count).map(question => question._id))
       }
     }
-    if (!questionIds.length) {
-      return res.status(400).json({ message: 'Tên đề, môn học và danh sách câu hỏi là bắt buộc' })
-    }
+    const examData = normalizeExam({ ...body, questions: questionIds })
+    const validationError = validateExam(examData)
+    if (validationError) return res.status(400).json({ message: validationError })
     const [subject, questionCount] = await Promise.all([
-      Subject.exists({ _id: body.subjectId, deletedAt: null }),
-      Question.countDocuments({ _id: { $in: questionIds }, subjectId: body.subjectId, deletedAt: null }),
+      Subject.exists({ _id: examData.subjectId, deletedAt: null }),
+      Question.countDocuments({ _id: { $in: questionIds }, subjectId: examData.subjectId, deletedAt: null }),
     ])
     if (!subject) return res.status(400).json({ message: 'Môn học không tồn tại hoặc đang ở Thùng rác' })
     if (questionCount !== new Set(questionIds.map(String)).size) {
       return res.status(400).json({ message: 'Một số câu hỏi không hợp lệ hoặc không thuộc môn học đã chọn' })
     }
     const exam = await Exam.create({
-      ...body,
-      questions: questionIds,
-      totalQuestions: questionIds.length,
-      examCode: String(body.examCode || '').trim().toUpperCase(),
-      startTime: body.startTime ? new Date(body.startTime) : new Date(),
-      endTime: body.endTime ? new Date(body.endTime) : new Date(Date.now() + 60 * 60 * 1000),
+      ...examData,
+      totalQuestions: examData.questions.length,
     })
     res.status(201).json(exam)
   } catch (error) {
-    next(error)
+    handleExamError(error, res, next)
   }
 })
 
 router.put('/:id', auth(['teacher', 'admin']), async (req, res, next) => {
   try {
-    const body = req.body
-    if (Array.isArray(body.questions)) body.totalQuestions = body.questions.length
-    if (body.examCode) body.examCode = String(body.examCode).trim().toUpperCase()
-    const exam = await Exam.findOneAndUpdate({ _id: req.params.id, deletedAt: null }, body, {
-      new: true,
-      runValidators: true,
-    })
-    if (!exam) return res.status(404).json({ message: 'Không tìm thấy đề thi' })
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'ID đề thi không hợp lệ' })
+    }
+    const existing = await Exam.findOne({ _id: req.params.id, deletedAt: null })
+    if (!existing) return res.status(404).json({ message: 'Không tìm thấy đề thi' })
+    const merged = {
+      title: existing.title,
+      examCode: existing.examCode,
+      subjectId: existing.subjectId,
+      durationMinutes: existing.durationMinutes,
+      startTime: existing.startTime,
+      endTime: existing.endTime,
+      maxAttempts: existing.maxAttempts,
+      isShuffled: existing.isShuffled,
+      questions: existing.questions,
+      ...req.body,
+    }
+    const examData = normalizeExam(merged)
+    const validationError = validateExam(examData)
+    if (validationError) return res.status(400).json({ message: validationError })
+    const [subject, questionCount] = await Promise.all([
+      Subject.exists({ _id: examData.subjectId, deletedAt: null }),
+      Question.countDocuments({ _id: { $in: examData.questions }, subjectId: examData.subjectId, deletedAt: null }),
+    ])
+    if (!subject) return res.status(400).json({ message: 'Môn học không tồn tại hoặc đang ở Thùng rác' })
+    if (questionCount !== examData.questions.length) {
+      return res.status(400).json({ message: 'Một số câu hỏi không hợp lệ hoặc không thuộc môn học đã chọn' })
+    }
+    const exam = await Exam.findOneAndUpdate(
+      { _id: req.params.id, deletedAt: null },
+      { ...examData, totalQuestions: examData.questions.length },
+      {
+        new: true,
+        runValidators: true,
+      })
     res.json(exam)
   } catch (error) {
-    next(error)
+    handleExamError(error, res, next)
   }
 })
 
@@ -272,11 +334,11 @@ router.get('/:id/analytics', auth(['teacher', 'admin']), async (req, res, next) 
     if (!examExists) return res.status(404).json({ message: 'Không tìm thấy đề thi' })
     const examId = new mongoose.Types.ObjectId(req.params.id)
     const analytics = await Submission.aggregate([
-      { $match: { examId } },
+      { $match: { examId, status: 'submitted' } },
       { $group: { _id: null, average: { $avg: '$score' }, highest: { $max: '$score' }, lowest: { $min: '$score' }, count: { $sum: 1 } } },
     ])
     const distribution = await Submission.aggregate([
-      { $match: { examId } },
+      { $match: { examId, status: 'submitted' } },
       { $bucket: { groupBy: '$score', boundaries: [0, 5, 7, 8, 9, 11], default: 'other', output: { count: { $sum: 1 } } } },
       { $sort: { _id: 1 } },
     ])
