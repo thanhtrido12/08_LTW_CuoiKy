@@ -50,7 +50,7 @@ export default function AuthPage({ ownerAccess = false }) {
         if (rememberMe) localStorage.setItem('exam-remembered-username', username.trim())
         else localStorage.removeItem('exam-remembered-username')
       }
-      login(result.user, result.token)
+      login(result.user, result.token, rememberMe)
       setOwnerKey('')
       navigate(`/${result.user.role}`)
     } catch (requestError) {
