@@ -33,7 +33,7 @@ function validRegistrationPassword(password) {
 
 router.post('/register', async (req, res, next) => {
   try {
-    const { username, password, role, rememberMe } = req.body
+    const { username, password, role } = req.body
     const accountName = typeof username === 'string' ? username.trim() : ''
     if (accountName.length < 8) {
       return res.status(400).json({ message: 'Tên tài khoản phải có ít nhất 8 ký tự' })
@@ -56,7 +56,7 @@ router.post('/register', async (req, res, next) => {
     const token = jwt.sign(
       { sub: user._id, role: user.role, isOwner: false },
       JWT_SECRET,
-      { expiresIn: rememberMe === true ? '30d' : '8h' },
+      { expiresIn: '30m' },
     )
     return res.status(201).json({
       token,
@@ -72,7 +72,7 @@ router.post('/register', async (req, res, next) => {
 
 router.post('/login', async (req, res, next) => {
   try {
-    const { username, password, ownerKey, expectedRole, rememberMe } = req.body
+    const { username, password, ownerKey, expectedRole } = req.body
     const accountName = typeof username === 'string' ? username.trim() : ''
     const user = await User.findOne({ username: accountName })
     if (user?.status === 'locked') {
@@ -93,7 +93,7 @@ router.post('/login', async (req, res, next) => {
       return res.status(401).json({ message: 'Tên đăng nhập hoặc mật khẩu không đúng' })
     }
     const token = jwt.sign({ sub: user._id, role: user.role, isOwner }, JWT_SECRET, {
-      expiresIn: rememberMe === true ? '30d' : '8h',
+      expiresIn: '30m',
     })
     res.json({
       token,
@@ -117,7 +117,7 @@ router.post('/owner-login', ownerLoginLimiter, (req, res) => {
     role: 'admin',
     isOwner: true,
   }
-  const token = jwt.sign({ sub: user.id, role: user.role, isOwner: true }, JWT_SECRET, { expiresIn: '8h' })
+  const token = jwt.sign({ sub: user.id, role: user.role, isOwner: true }, JWT_SECRET, { expiresIn: '30m' })
   res.json({ token, user })
 })
 
