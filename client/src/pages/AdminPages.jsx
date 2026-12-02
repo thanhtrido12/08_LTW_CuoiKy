@@ -431,6 +431,24 @@ export function AdminExamCatalog() {
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
   const [importSuccess, setImportSuccess] = useState('')
+  const [deleteSuccess, setDeleteSuccess] = useState('')
+  const [deletingId, setDeletingId] = useState('')
+
+  async function deleteExam(exam) {
+    if (!window.confirm(`Xóa đề thi "${exam.title}" (${exam.examCode})? Đề sẽ được chuyển vào Thùng rác và có thể khôi phục trong 30 ngày.`)) return
+    setError('')
+    setDeleteSuccess('')
+    setDeletingId(exam._id)
+    try {
+      await apiRequest(`/api/exams/${exam._id}`, { method: 'DELETE' })
+      setDeleteSuccess(`Đã chuyển đề "${exam.title}" vào Thùng rác.`)
+      setRefresh(value => value + 1)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setDeletingId('')
+    }
+  }
 
   async function importExam(event) {
     event.preventDefault()
@@ -516,6 +534,7 @@ export function AdminExamCatalog() {
         {importSuccess && <p className="success-message" role="status">{importSuccess}</p>}
       </form>
       {error && <p className="login-error" role="alert">{error}</p>}
+      {deleteSuccess && <p className="success-message" role="status">{deleteSuccess}</p>}
       {loading && <p>Đang tải danh sách đề thi...</p>}
       {!loading && !error && !groupedExams.size && <div className="table-card empty-exam-catalog">Chưa có môn học nào trong hệ thống.</div>}
       <div className="subject-exam-groups">
@@ -530,6 +549,16 @@ export function AdminExamCatalog() {
                     <h3>{exam.title}</h3>
                     <p>{exam.durationMinutes} phút <span>•</span> Tối đa {exam.maxAttempts} lượt</p>
                     <small>{new Date(exam.startTime).toLocaleDateString('vi-VN')} – {new Date(exam.endTime).toLocaleDateString('vi-VN')}</small>
+                    <div className="admin-exam-actions">
+                      <button
+                        type="button"
+                        className="secondary small danger-text"
+                        disabled={deletingId === exam._id}
+                        onClick={() => deleteExam(exam)}
+                      >
+                        {deletingId === exam._id ? 'Đang xóa...' : 'Xóa đề'}
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
