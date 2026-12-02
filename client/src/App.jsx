@@ -8,6 +8,7 @@ import { ExamList, ExamRoom, History, StudentDashboard } from './pages/StudentPa
 import { ExamManager, QuestionManager, TeacherDashboard, TeacherResults } from './pages/TeacherPages'
 import './App.css'
 import './styles/ux-refresh.css'
+import { getStoredAuth } from './function/utils/authStorage'
 
 export default function App() {
   return (
@@ -38,21 +39,19 @@ export default function App() {
 }
 
 function AuthGate() {
-  const user = JSON.parse(localStorage.getItem('exam-user') || 'null')
-  const token = localStorage.getItem('exam-token')
+  const { user, token } = getStoredAuth() || {}
   const canEnter = user && token && (user.role !== 'admin' || user.isOwner === true)
   return canEnter ? <Navigate to={`/${user.role}`} replace /> : <AuthPage />
 }
 
 function OwnerAccessGate() {
-  const user = JSON.parse(localStorage.getItem('exam-user') || 'null')
-  const token = localStorage.getItem('exam-token')
+  const { user, token } = getStoredAuth() || {}
   const canEnter = user?.role === 'admin' && user.isOwner === true && token
   return canEnter ? <Navigate to="/admin" replace /> : <AuthPage ownerAccess />
 }
 
 function HomeRedirect() {
-  const user = JSON.parse(localStorage.getItem('exam-user') || 'null')
-  const canEnter = user && (user.role !== 'admin' || user.isOwner === true)
+  const { user, token } = getStoredAuth() || {}
+  const canEnter = user && token && (user.role !== 'admin' || user.isOwner === true)
   return <Navigate to={canEnter ? `/${user.role}` : '/login'} replace />
 }
