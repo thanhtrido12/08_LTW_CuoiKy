@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import useAuth from '../function/hooks/useAuth'
@@ -6,18 +6,22 @@ import { apiRequest } from '../function/api/apiClient'
 
 export default function AuthPage({ ownerAccess = false }) {
   const { login } = useAuth()
-  const [username, setUsername] = useState(() => localStorage.getItem('exam-remembered-username') || '')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [ownerKey, setOwnerKey] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [rememberMe, setRememberMe] = useState(() => Boolean(localStorage.getItem('exam-remembered-username')))
   const [isRegister, setIsRegister] = useState(false)
   const [confirmPassword, setConfirmPassword] = useState('')
   const [role, setRole] = useState('student')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    localStorage.removeItem('exam-remembered-username')
+    localStorage.removeItem('exam-remembered-password')
+  }, [])
 
   const submit = async event => {
     event.preventDefault()
@@ -41,16 +45,12 @@ export default function AuthPage({ ownerAccess = false }) {
         : isRegister ? '/api/auth/register' : '/api/auth/login'
       const body = ownerAccess
         ? { ownerKey }
-        : isRegister ? { username, password, role, rememberMe } : { username, password, expectedRole: role, rememberMe }
+        : isRegister ? { username, password, role } : { username, password, expectedRole: role }
       const result = await apiRequest(path, {
         method: 'POST',
         body: JSON.stringify(body),
       })
-      if (!ownerAccess) {
-        if (rememberMe) localStorage.setItem('exam-remembered-username', username.trim())
-        else localStorage.removeItem('exam-remembered-username')
-      }
-      login(result.user, result.token, rememberMe)
+      login(result.user, result.token)
       setOwnerKey('')
       navigate(`/${result.user.role}`)
     } catch (requestError) {
@@ -108,9 +108,6 @@ export default function AuthPage({ ownerAccess = false }) {
                   </label>
                 </>
               )}
-              <div className="login-options">
-                <label><input type="checkbox" checked={rememberMe} onChange={event => setRememberMe(event.target.checked)} /> Ghi nhớ đăng nhập</label>
-              </div>
             </>
           )}
           {error && <p className="login-error" role="alert">{error}</p>}
