@@ -4,9 +4,9 @@ import { clearStoredAuth, getStoredAuth, storeAuth } from '../function/utils/aut
 
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(() => getStoredAuth()?.user || null)
-  const login = (nextUser, token, rememberMe) => {
+  const login = (nextUser, token) => {
     setUser(nextUser)
-    storeAuth(nextUser, token, rememberMe)
+    storeAuth(nextUser, token)
   }
   const logout = () => {
     setUser(null)
