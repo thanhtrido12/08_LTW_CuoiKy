@@ -821,6 +821,32 @@ body {
   overflow-y: auto;
 }
 
+.teacher-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: #657087;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.teacher-logout:hover {
+  border-color: #cdd7ef;
+  background: #f7f9ff;
+  color: var(--blue);
+}
+
+.teacher-logout:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
 .question-modal-header {
   display: flex;
   align-items: center;
