@@ -193,6 +193,10 @@ function ExamSession({ id, session }) {
     if (submitting || result) return
     setSubmitting(true)
     setSubmitError('')
+    const startedAtMs = new Date(startTime).getTime()
+    const elapsedSeconds = Math.floor((Date.now() - startedAtMs) / 1000)
+    const allowedSeconds = Math.floor((deadline - startedAtMs) / 1000)
+    const clientDurationSeconds = Math.max(0, Math.min(elapsedSeconds, allowedSeconds))
     try {
       const response = await apiRequest(`/api/exams/${id}/submit`, {
         method: 'POST',
@@ -204,7 +208,12 @@ function ExamSession({ id, session }) {
           })),
         }),
       })
-      setResult(response)
+      setResult({
+        ...response,
+        durationSeconds: Number.isFinite(response.durationSeconds)
+          ? response.durationSeconds
+          : clientDurationSeconds,
+      })
       localStorage.removeItem(draftKey)
       localStorage.removeItem(reviewKey)
     } catch (requestError) {
