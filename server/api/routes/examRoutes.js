@@ -188,6 +188,9 @@ router.put('/:id', auth(['teacher', 'admin']), async (req, res, next) => {
 
 router.delete('/:id', auth(['teacher', 'admin']), async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'ID đề thi không hợp lệ' })
+    }
     const exam = await Exam.findOne({ _id: req.params.id, deletedAt: null })
     if (!exam) return res.status(404).json({ message: 'Không tìm thấy đề thi' })
     exam.deletedAt = new Date()
