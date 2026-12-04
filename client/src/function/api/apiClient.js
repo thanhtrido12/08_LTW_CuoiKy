@@ -1,5 +1,7 @@
+import { getStoredToken } from '../utils/authStorage'
+
 export async function apiRequest(path, options = {}) {
-  const token = localStorage.getItem('exam-token')
+  const token = getStoredToken()
   const apiBaseUrl = import.meta.env.VITE_API_URL || ''
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...options,
