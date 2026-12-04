@@ -92,9 +92,7 @@ router.post('/login', async (req, res, next) => {
     if (isOwner && !hasValidOwnerKey(ownerKey)) {
       return res.status(401).json({ message: 'Tên đăng nhập hoặc mật khẩu không đúng' })
     }
-    const token = jwt.sign({ sub: user._id, role: user.role, isOwner }, JWT_SECRET, {
-      expiresIn: '30m',
-    })
+    const token = jwt.sign({ sub: user._id, role: user.role, isOwner }, JWT_SECRET, { expiresIn: '30m' })
     res.json({
       token,
       user: { id: user._id, username: user.username, role: user.role, isOwner },

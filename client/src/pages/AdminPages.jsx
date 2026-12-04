@@ -52,7 +52,7 @@ function AdminStatsNav() {
 }
 
 export default function AdminDashboard() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const requestedRole = searchParams.get('role')
   const selectedRole = ['student', 'teacher'].includes(requestedRole) ? requestedRole : ''
   const [accountList, setAccountList] = useState([])
@@ -111,11 +111,6 @@ export default function AdminDashboard() {
     }
   }
 
-  function changeRole(role) {
-    setPage(1)
-    setSearchParams(role ? { role } : {})
-  }
-
   const totalPages = Math.max(1, Math.ceil(pagination.total / pagination.limit))
 
   return (
@@ -136,11 +131,6 @@ export default function AdminDashboard() {
         </div>
         <div className="subject-toolbar-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', margin: '12px 0' }}>
           <input className="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Tìm theo tên tài khoản..." aria-label="Tìm tài khoản" />
-          <select value={selectedRole} onChange={event => changeRole(event.target.value)} aria-label="Lọc theo vai trò">
-            <option value="">Tất cả vai trò</option>
-            <option value="student">Sinh viên</option>
-            <option value="teacher">Giảng viên</option>
-          </select>
         </div>
         {accountError && <p className="login-error" role="alert">{accountError}</p>}
         <table>
