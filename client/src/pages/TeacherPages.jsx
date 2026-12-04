@@ -435,8 +435,19 @@ export function QuestionManager() {
       </div>
       {show && (
         <div className="modal-backdrop">
-          <form className="modal" onSubmit={saveQuestion}>
-            <h2>{editingId ? 'Cập nhật câu hỏi' : 'Thêm câu hỏi'}</h2>
+          <form className="modal question-modal" onSubmit={saveQuestion}>
+            <div className="question-modal-header">
+              <h2>{editingId ? 'Cập nhật câu hỏi' : 'Thêm câu hỏi'}</h2>
+              <button
+                type="button"
+                className="question-modal-close"
+                aria-label="Đóng biểu mẫu"
+                title="Đóng"
+                onClick={() => setShow(false)}
+              >
+                ×
+              </button>
+            </div>
             <label>Môn học
               <select value={form.subjectId} onChange={event => setForm({ ...form, subjectId: event.target.value })} required>
                 <option value="">Chọn môn học</option>
