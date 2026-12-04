@@ -1477,3 +1477,68 @@ body {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
 }
+
+.question-modal {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.question-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.question-modal-header h2 {
+  margin: 0;
+}
+
+.question-modal-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: #625a50;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.question-modal-close:hover {
+  background: var(--accent-soft);
+  color: var(--blue);
+}
+
+.question-modal-close:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.login-form .role-tabs {
+  margin: 12px 0;
+}
+
+.login-form > label {
+  margin-top: 20px;
+}
+
+.login-form > .password-requirement {
+  margin: 12px 0 8px;
+}
+
+.login-form > .login-options {
+  margin: 20px 0 8px;
+}
+
+.login-form > .login-button {
+  margin-top: 24px;
+}
+
+.login-form > .auth-switch {
+  margin-top: 24px;
+}

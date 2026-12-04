@@ -182,7 +182,6 @@ export function QuestionManager() {
   const [questionSearch, setQuestionSearch] = useState('')
   const [subjectFilter, setSubjectFilter] = useState('')
   const [difficultyFilter, setDifficultyFilter] = useState('')
-  const [importSubjectId, setImportSubjectId] = useState('')
   const [questionFile, setQuestionFile] = useState(null)
   const [importing, setImporting] = useState(false)
   const [showSubjectForm, setShowSubjectForm] = useState(false)
@@ -212,7 +211,6 @@ export function QuestionManager() {
       .then(subjectsResult => {
         if (!active) return
         setSubjects(subjectsResult.data)
-        setImportSubjectId(subjectsResult.data[0]?._id || '')
       })
       .catch(requestError => { if (active) setError(requestError.message) })
       .finally(() => { if (active) setLoading(false) })
@@ -303,7 +301,7 @@ export function QuestionManager() {
   async function importQuestions(event) {
     event.preventDefault()
     setNotice('')
-    if (!questionFile || !importSubjectId) {
+    if (!questionFile || !subjectFilter) {
       setError('Vui lòng chọn môn học và file câu hỏi.')
       return
     }
@@ -321,7 +319,7 @@ export function QuestionManager() {
     setImporting(true)
     setError('')
     try {
-      const result = await apiRequest(`/api/questions/import-${isExcel ? 'excel' : 'csv'}?subjectId=${encodeURIComponent(importSubjectId)}`, {
+      const result = await apiRequest(`/api/questions/import-${isExcel ? 'excel' : 'csv'}?subjectId=${encodeURIComponent(subjectFilter)}`, {
         method: 'POST',
         body: isExcel ? questionFile : await questionFile.text(),
         headers: { 'Content-Type': isExcel ? 'application/octet-stream' : 'text/csv' },
@@ -348,7 +346,6 @@ export function QuestionManager() {
         body: JSON.stringify(subjectForm),
       })
       setSubjects(current => [...current, subject].sort((first, second) => first.subjectName.localeCompare(second.subjectName)))
-      setImportSubjectId(subject._id)
       setLoading(true)
       setSubjectFilter(subject._id)
       setForm(current => ({ ...current, subjectId: subject._id }))
@@ -393,15 +390,6 @@ export function QuestionManager() {
           </select>
         </div>
         <div className="question-import">
-          <select aria-label="Môn học để nhập CSV" value={importSubjectId} onChange={event => {
-            const subjectId = event.target.value
-            setImportSubjectId(subjectId)
-            setLoading(true)
-            setSubjectFilter(subjectId)
-          }} required>
-            <option value="">Chọn môn nhập CSV</option>
-            {subjects.map(subject => <option key={subject._id} value={subject._id}>{subject.subjectName}</option>)}
-          </select>
           <button type="button" className="secondary" onClick={() => {
             setSubjectForm({ subjectCode: '', subjectName: '', description: '' })
             setSubjectFormError('')
@@ -435,8 +423,19 @@ export function QuestionManager() {
       </div>
       {show && (
         <div className="modal-backdrop">
-          <form className="modal" onSubmit={saveQuestion}>
-            <h2>{editingId ? 'Cập nhật câu hỏi' : 'Thêm câu hỏi'}</h2>
+          <form className="modal question-modal" onSubmit={saveQuestion}>
+            <div className="question-modal-header">
+              <h2>{editingId ? 'Cập nhật câu hỏi' : 'Thêm câu hỏi'}</h2>
+              <button
+                type="button"
+                className="question-modal-close"
+                aria-label="Đóng biểu mẫu"
+                title="Đóng"
+                onClick={() => setShow(false)}
+              >
+                ×
+              </button>
+            </div>
             <label>Môn học
               <select value={form.subjectId} onChange={event => setForm({ ...form, subjectId: event.target.value })} required>
                 <option value="">Chọn môn học</option>
@@ -704,7 +703,18 @@ export function ExamManager() {
       {show && (
         <div className="modal-backdrop">
           <form className="modal exam-form-modal" onSubmit={saveExam}>
-            <h2>{editingId ? 'Cập nhật đề thi' : 'Thêm đề thi'}</h2>
+            <div className="question-modal-header">
+              <h2>{editingId ? 'Cập nhật đề thi' : 'Thêm đề thi'}</h2>
+              <button
+                type="button"
+                className="question-modal-close"
+                aria-label="Đóng biểu mẫu"
+                title="Đóng"
+                onClick={() => setShow(false)}
+              >
+                ×
+              </button>
+            </div>
             <label>Tên đề thi<input value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} required /></label>
             <label>Mã đề<input value={form.examCode} onChange={event => setForm({ ...form, examCode: event.target.value })} required /></label>
             <label>Môn học
