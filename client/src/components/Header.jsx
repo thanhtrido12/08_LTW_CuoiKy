@@ -13,7 +13,15 @@ export default function Header({ title }) {
       <div className="profile">
         <div className="avatar">{user.initials}</div>
         <div><strong>{user.name}</strong><span>{roleLabel}</span></div>
-        <button className="logout" onClick={logout} title="Đăng xuất">↪</button>
+        <button
+          type="button"
+          className="logout logout-action"
+          onClick={logout}
+          title="Quay lại đăng nhập"
+          aria-label="Quay lại đăng nhập"
+        >
+          Quay lại đăng nhập
+        </button>
       </div>
     </header>
   )
