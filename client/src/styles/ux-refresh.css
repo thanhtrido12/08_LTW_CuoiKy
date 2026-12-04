@@ -1470,3 +1470,27 @@ body {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
 }
+
+.login-form .role-tabs {
+  margin: 8px 0;
+}
+
+.login-form > label {
+  margin-top: 18px;
+}
+
+.login-form > .password-requirement {
+  margin: 10px 0 6px;
+}
+
+.login-form > .login-options {
+  margin: 18px 0 6px;
+}
+
+.login-form > .login-button {
+  margin-top: 16px;
+}
+
+.login-form > .auth-switch {
+  margin-top: 22px;
+}
