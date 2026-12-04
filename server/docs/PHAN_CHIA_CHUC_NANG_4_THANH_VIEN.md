@@ -32,21 +32,21 @@ Tài liệu phân chia công việc theo bốn nhóm chức năng chính của E
 2. `AuthPage.jsx` kiểm tra dữ liệu trước khi gửi: tên tài khoản tối thiểu 8 ký tự; mật khẩu tối thiểu 8 ký tự, có ít nhất một chữ số và một ký tự đặc biệt; hai mật khẩu phải khớp.
 3. Giao diện gửi `POST /api/auth/register`. API kiểm tra lại dữ liệu, chỉ chấp nhận vai trò `student` hoặc `teacher`, và từ chối tên tài khoản đã tồn tại.
 4. Máy chủ băm mật khẩu bằng bcrypt rồi lưu tài khoản; mật khẩu gốc không được lưu vào cơ sở dữ liệu.
-5. Máy chủ tạo JWT chứa mã người dùng, vai trò và cờ chủ sở hữu. Token đăng ký có hạn cố định 8 giờ.
+5. Máy chủ tạo JWT chứa mã người dùng, vai trò và cờ chủ sở hữu. Token có hạn cố định 30 phút.
 6. Giao diện lưu người dùng và token, sau đó chuyển đến trang theo vai trò, ví dụ `/student` hoặc `/teacher`.
 
 #### 2. Đăng nhập thông thường
 
 1. Người dùng chọn vai trò **Học sinh** hoặc **Giảng viên**, rồi gửi tên tài khoản và mật khẩu.
 2. Giao diện gửi `POST /api/auth/login`, kèm vai trò dự kiến. API tìm tài khoản, kiểm tra trạng thái khóa, so sánh mật khẩu với bản băm và xác nhận vai trò.
-3. Nếu thông tin đúng, API cấp JWT có hạn cố định 8 giờ. Tên tài khoản và mật khẩu không được ghi nhớ trên trình duyệt.
-4. `AuthProvider` lưu người dùng và token vào `localStorage`; giao diện điều hướng đến trang chính tương ứng với vai trò.
+3. Nếu thông tin đúng, API cấp JWT có hạn cố định 30 phút. Tên tài khoản và mật khẩu không được ghi nhớ trên trình duyệt.
+4. `AuthProvider` lưu người dùng và token vào `sessionStorage`; phiên kết thúc khi đóng trình duyệt và giao diện điều hướng đến trang chính theo vai trò.
 
 #### 3. Truy cập chủ sở hữu và khu vực quản trị
 
 1. Người quản trị mở `/owner-access` và nhập khóa chủ sở hữu. Trang này không phải luồng đăng ký tài khoản học sinh/giáo viên.
 2. Giao diện gửi `POST /api/auth/owner-login`. Máy chủ so sánh khóa theo cách hạn chế rò rỉ thông tin thời gian xử lý và giới hạn tối đa 5 lần thử thất bại trong 15 phút.
-3. Nếu khóa đúng, máy chủ tạo phiên quản trị chủ sở hữu với vai trò `admin`, `isOwner: true` và JWT có hạn 8 giờ. Luồng này không tạo hoặc tìm tài khoản chủ sở hữu trong cơ sở dữ liệu.
+3. Nếu khóa đúng, máy chủ tạo phiên quản trị chủ sở hữu với vai trò `admin`, `isOwner: true` và JWT có hạn 30 phút. Luồng này không tạo hoặc tìm tài khoản chủ sở hữu trong cơ sở dữ liệu.
 4. Trình duyệt lưu phiên và chuyển đến `/admin`. Tài khoản có vai trò `admin` nhưng không có `isOwner: true` không được vào khu vực quản trị.
 
 #### 4. Mở trang được bảo vệ và gọi API

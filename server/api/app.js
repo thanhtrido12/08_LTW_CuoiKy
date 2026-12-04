@@ -4,6 +4,7 @@ import cors from 'cors'
 import authRoutes from './routes/authRoutes.js'
 import questionRoutes from './routes/questionRoutes.js'
 import examRoutes from './routes/examRoutes.js'
+import examImportRoutes from './routes/examImportRoutes.js'
 import submissionRoutes from './routes/submissionRoutes.js'
 import subjectRoutes from './routes/subjectRoutes.js'
 import userRoutes from './routes/userRoutes.js'
@@ -41,6 +42,7 @@ app.get('/api/health', (req, res) => {
 })
 app.use('/api/auth', authRoutes)
 app.use('/api/questions', questionRoutes)
+app.use('/api/exams/import', examImportRoutes)
 app.use('/api/exams', examRoutes)
 app.use('/api/submissions', submissionRoutes)
 app.use('/api/subjects', subjectRoutes)

@@ -58,14 +58,32 @@ export default function AdminDashboard() {
   const [accountList, setAccountList] = useState([])
   const [accountLoading, setAccountLoading] = useState(true)
   const [accountError, setAccountError] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0 })
+  const [refresh, setRefresh] = useState(0)
+
   useEffect(() => {
     let active = true
-    apiRequest('/api/users?page=1&limit=100')
-      .then(users => { if (active) setAccountList(users.data) })
-      .catch(error => { if (active) setAccountError(error.message) })
-      .finally(() => { if (active) setAccountLoading(false) })
-    return () => { active = false }
-  }, [])
+    const timer = setTimeout(() => {
+      setAccountLoading(true)
+      setAccountError('')
+      const query = new URLSearchParams({ page: String(page), limit: '10', search })
+      if (selectedRole) query.set('role', selectedRole)
+      apiRequest(`/api/users?${query}`)
+        .then(users => {
+          if (!active) return
+          setAccountList(users.data)
+          setPagination(users.pagination)
+        })
+        .catch(error => { if (active) setAccountError(error.message) })
+        .finally(() => { if (active) setAccountLoading(false) })
+    }, 250)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [page, refresh, search, selectedRole])
 
   async function toggleStatus(account) {
     const status = account.status === 'locked' ? 'active' : 'locked'
@@ -86,15 +104,14 @@ export default function AdminDashboard() {
     setAccountError('')
     try {
       await apiRequest(`/api/users/${account._id}`, { method: 'DELETE' })
-      setAccountList(current => current.filter(item => item._id !== account._id))
+      if (accountList.length === 1 && page > 1) setPage(value => value - 1)
+      setRefresh(value => value + 1)
     } catch (error) {
       setAccountError(error.message)
     }
   }
 
-  const displayedAccounts = selectedRole
-    ? accountList.filter(account => account.role === selectedRole)
-    : accountList
+  const totalPages = Math.max(1, Math.ceil(pagination.total / pagination.limit))
 
   return (
     <Shell title={selectedRole === 'student' ? 'Quản lý sinh viên' : selectedRole === 'teacher' ? 'Quản lý giảng viên' : 'Quản trị hệ thống'}>
@@ -112,13 +129,16 @@ export default function AdminDashboard() {
           <div><p className="eyebrow">QUẢN LÝ</p><h2>{selectedRole === 'student' ? 'Danh sách sinh viên' : selectedRole === 'teacher' ? 'Danh sách giảng viên' : 'Tài khoản người dùng'}</h2></div>
           {selectedRole && <Link className="secondary small" to="/admin">← Quay lại tổng quan</Link>}
         </div>
+        <div className="subject-toolbar-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', margin: '12px 0' }}>
+          <input className="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Tìm theo tên tài khoản..." aria-label="Tìm tài khoản" />
+        </div>
         {accountError && <p className="login-error" role="alert">{accountError}</p>}
         <table>
           <thead><tr><th>Người dùng</th><th>Vai trò</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>{accountLoading
             ? <tr><td colSpan="4">Đang tải tài khoản...</td></tr>
-            : displayedAccounts.length
-              ? displayedAccounts.map(account => (
+            : accountList.length
+              ? accountList.map(account => (
               <tr key={account._id}>
                 <td><strong>{account.username}</strong></td>
                 <td>{account.role === 'student' ? 'Sinh viên' : account.role === 'teacher' ? 'Giảng viên' : 'Quản trị'}</td>
@@ -134,8 +154,12 @@ export default function AdminDashboard() {
                 </td>
               </tr>
               ))
-              : <tr><td colSpan="4">Không có {selectedRole === 'student' ? 'sinh viên' : selectedRole === 'teacher' ? 'giảng viên' : 'tài khoản'} nào.</td></tr>}</tbody>
+              : <tr><td colSpan="4">{search ? 'Không tìm thấy tài khoản phù hợp.' : `Không có ${selectedRole === 'student' ? 'sinh viên' : selectedRole === 'teacher' ? 'giảng viên' : 'tài khoản'} nào.`}</td></tr>}</tbody>
         </table>
+        <div className="pagination-controls">
+          <span>{pagination.total} tài khoản</span>
+          <div><button className="secondary small" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Trước</button><span>Trang {page}/{totalPages}</span><button className="secondary small" disabled={page >= totalPages} onClick={() => setPage(value => value + 1)}>Sau</button></div>
+        </div>
       </div>
     </Shell>
   )
@@ -382,11 +406,68 @@ export function TrashManager() {
   )
 }
 
+const MAX_EXCEL_SIZE = 10 * 1024 * 1024
+
 export function AdminExamCatalog() {
   const [exams, setExams] = useState([])
   const [subjects, setSubjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+  const [importSubjectId, setImportSubjectId] = useState('')
+  const [importTitle, setImportTitle] = useState('')
+  const [importFile, setImportFile] = useState(null)
+  const [fileInputKey, setFileInputKey] = useState(0)
+  const [importing, setImporting] = useState(false)
+  const [importError, setImportError] = useState('')
+  const [importSuccess, setImportSuccess] = useState('')
+  const [deleteSuccess, setDeleteSuccess] = useState('')
+  const [deletingId, setDeletingId] = useState('')
+
+  async function deleteExam(exam) {
+    if (!window.confirm(`Xóa đề thi "${exam.title}" (${exam.examCode})? Đề sẽ được chuyển vào Thùng rác và có thể khôi phục trong 30 ngày.`)) return
+    setError('')
+    setDeleteSuccess('')
+    setDeletingId(exam._id)
+    try {
+      await apiRequest(`/api/exams/${exam._id}`, { method: 'DELETE' })
+      setDeleteSuccess(`Đã chuyển đề "${exam.title}" vào Thùng rác.`)
+      setRefresh(value => value + 1)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setDeletingId('')
+    }
+  }
+
+  async function importExam(event) {
+    event.preventDefault()
+    setImportError('')
+    setImportSuccess('')
+    if (!importSubjectId) return setImportError('Vui lòng chọn môn học.')
+    if (!importTitle.trim()) return setImportError('Vui lòng nhập tên đề thi.')
+    if (!importFile) return setImportError('Vui lòng chọn file Excel (.xlsx).')
+    if (!importFile.name.toLowerCase().endsWith('.xlsx')) return setImportError('Chỉ nhận file .xlsx.')
+    if (importFile.size > MAX_EXCEL_SIZE) return setImportError('File Excel tối đa 10 MB.')
+    setImporting(true)
+    try {
+      const query = new URLSearchParams({ subjectId: importSubjectId, title: importTitle.trim() })
+      const result = await apiRequest(`/api/exams/import?${query}`, {
+        method: 'POST',
+        body: importFile,
+        headers: { 'Content-Type': 'application/octet-stream' },
+      })
+      setImportSuccess(`Đã nhập đề "${result.exam.title}" với ${result.imported} câu hỏi.`)
+      setImportTitle('')
+      setImportFile(null)
+      setFileInputKey(value => value + 1)
+      setRefresh(value => value + 1)
+    } catch (requestError) {
+      setImportError(requestError.message)
+    } finally {
+      setImporting(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -402,7 +483,7 @@ export function AdminExamCatalog() {
       .catch(requestError => { if (active) setError(requestError.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [refresh])
 
   const groupedExams = new Map(subjects.map(subject => [
     subject._id,
@@ -427,7 +508,23 @@ export function AdminExamCatalog() {
       <section className="toolbar">
         <div><p className="eyebrow">NGÂN HÀNG ĐỀ THI</p><h2>Danh sách đề thi</h2><p>Đề thi được phân nhóm theo môn học.</p></div>
       </section>
+      <form className="table-card" onSubmit={importExam}>
+        <div className="section-head"><div><p className="eyebrow">NHẬP ĐỀ HÀNG LOẠT</p><h2>Nhập đề thi từ Excel</h2></div></div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
+          <select value={importSubjectId} onChange={event => setImportSubjectId(event.target.value)} aria-label="Môn học của đề thi">
+            <option value="">— Chọn môn học —</option>
+            {subjects.map(subject => <option key={subject._id} value={subject._id}>{subject.subjectCode} · {subject.subjectName}</option>)}
+          </select>
+          <input className="search" value={importTitle} onChange={event => setImportTitle(event.target.value)} placeholder="Tên đề thi" maxLength="150" aria-label="Tên đề thi" />
+          <input key={fileInputKey} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => setImportFile(event.target.files?.[0] || null)} aria-label="File Excel đề thi" />
+          <button className="primary" disabled={importing}>{importing ? 'Đang nhập...' : 'Nhập đề'}</button>
+        </div>
+        <small>File .xlsx tối đa 10 MB, có sheet “Câu hỏi” theo mẫu Toán/Triết. Nếu tạo đề thất bại, các câu hỏi vừa nhập sẽ được xóa.</small>
+        {importError && <p className="login-error" role="alert">{importError}</p>}
+        {importSuccess && <p className="success-message" role="status">{importSuccess}</p>}
+      </form>
       {error && <p className="login-error" role="alert">{error}</p>}
+      {deleteSuccess && <p className="success-message" role="status">{deleteSuccess}</p>}
       {loading && <p>Đang tải danh sách đề thi...</p>}
       {!loading && !error && !groupedExams.size && <div className="table-card empty-exam-catalog">Chưa có môn học nào trong hệ thống.</div>}
       <div className="subject-exam-groups">
@@ -442,6 +539,16 @@ export function AdminExamCatalog() {
                     <h3>{exam.title}</h3>
                     <p>{exam.durationMinutes} phút <span>•</span> Tối đa {exam.maxAttempts} lượt</p>
                     <small>{new Date(exam.startTime).toLocaleDateString('vi-VN')} – {new Date(exam.endTime).toLocaleDateString('vi-VN')}</small>
+                    <div className="admin-exam-actions">
+                      <button
+                        type="button"
+                        className="secondary small danger-text"
+                        disabled={deletingId === exam._id}
+                        onClick={() => deleteExam(exam)}
+                      >
+                        {deletingId === exam._id ? 'Đang xóa...' : 'Xóa đề'}
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
