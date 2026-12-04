@@ -11,6 +11,7 @@ const submissionSchema = new mongoose.Schema({
   answers: [{ questionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question' }, selectedOptions: [Number] }],
   score: Number,
   totalCorrect: Number,
+  durationSeconds: Number,
   startedAt: Date,
   submittedAt: Date,
   isAutoSubmitted: Boolean,
