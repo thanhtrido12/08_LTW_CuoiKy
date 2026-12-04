@@ -32,15 +32,15 @@ Tài liệu phân chia công việc theo bốn nhóm chức năng chính của E
 2. `AuthPage.jsx` kiểm tra dữ liệu trước khi gửi: tên tài khoản tối thiểu 8 ký tự; mật khẩu tối thiểu 8 ký tự, có ít nhất một chữ số và một ký tự đặc biệt; hai mật khẩu phải khớp.
 3. Giao diện gửi `POST /api/auth/register`. API kiểm tra lại dữ liệu, chỉ chấp nhận vai trò `student` hoặc `teacher`, và từ chối tên tài khoản đã tồn tại.
 4. Máy chủ băm mật khẩu bằng bcrypt rồi lưu tài khoản; mật khẩu gốc không được lưu vào cơ sở dữ liệu.
-5. Máy chủ tạo JWT chứa mã người dùng, vai trò và cờ chủ sở hữu. Token có hạn 8 giờ, hoặc 30 ngày nếu chọn **Ghi nhớ đăng nhập**.
+5. Máy chủ tạo JWT chứa mã người dùng, vai trò và cờ chủ sở hữu. Token có hạn cố định 30 phút.
 6. Giao diện lưu người dùng và token, sau đó chuyển đến trang theo vai trò, ví dụ `/student` hoặc `/teacher`.
 
 #### 2. Đăng nhập thông thường
 
 1. Người dùng chọn vai trò **Học sinh** hoặc **Giảng viên**, rồi gửi tên tài khoản và mật khẩu.
 2. Giao diện gửi `POST /api/auth/login`, kèm vai trò dự kiến. API tìm tài khoản, kiểm tra trạng thái khóa, so sánh mật khẩu với bản băm và xác nhận vai trò.
-3. Nếu thông tin đúng, API cấp JWT. Nếu người dùng chọn ghi nhớ, JWT có hạn 30 ngày; nếu không, hạn 8 giờ. Tên tài khoản có thể được ghi nhớ riêng trên trình duyệt, nhưng mật khẩu không được ghi nhớ.
-4. `AuthProvider` lưu người dùng và token vào `localStorage`; giao diện điều hướng đến trang chính tương ứng với vai trò.
+3. Nếu thông tin đúng, API cấp JWT có hạn cố định 30 phút. Tên tài khoản và mật khẩu không được ghi nhớ trên trình duyệt.
+4. `AuthProvider` lưu người dùng và token vào `sessionStorage`; phiên kết thúc khi đóng trình duyệt và giao diện điều hướng đến trang chính theo vai trò.
 
 #### 3. Truy cập chủ sở hữu và khu vực quản trị
 
