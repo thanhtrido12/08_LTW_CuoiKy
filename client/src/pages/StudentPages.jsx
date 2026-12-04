@@ -172,6 +172,7 @@ function ExamSession({ id, session }) {
   const seconds = useTimer(
     deadline,
     () => { void submit(true) },
+    !result && !submitting,
   )
 
   useEffect(() => { localStorage.setItem(draftKey, JSON.stringify(answers)) }, [answers, draftKey])
@@ -192,6 +193,10 @@ function ExamSession({ id, session }) {
     if (submitting || result) return
     setSubmitting(true)
     setSubmitError('')
+    const startedAtMs = new Date(startTime).getTime()
+    const elapsedSeconds = Math.floor((Date.now() - startedAtMs) / 1000)
+    const allowedSeconds = Math.floor((deadline - startedAtMs) / 1000)
+    const clientDurationSeconds = Math.max(0, Math.min(elapsedSeconds, allowedSeconds))
     try {
       const response = await apiRequest(`/api/exams/${id}/submit`, {
         method: 'POST',
@@ -203,7 +208,12 @@ function ExamSession({ id, session }) {
           })),
         }),
       })
-      setResult(response)
+      setResult({
+        ...response,
+        durationSeconds: Number.isFinite(response.durationSeconds)
+          ? response.durationSeconds
+          : clientDurationSeconds,
+      })
       localStorage.removeItem(draftKey)
       localStorage.removeItem(reviewKey)
     } catch (requestError) {
@@ -222,7 +232,7 @@ function ExamSession({ id, session }) {
           <div className="score"><strong>{result.score}</strong><span>/10</span></div>
           <div className="result-stats">
             <div><span>Đúng</span><b>{result.totalCorrect}/{result.totalQuestions}</b></div>
-            <div><span>Thời gian</span><b>{formatTime(Math.min(exam.duration * 60, Math.floor((Date.now() - new Date(startTime).getTime()) / 1000)))}</b></div>
+            <div><span>Thời gian</span><b>{formatTime(result.durationSeconds)}</b></div>
             <div><span>Chuyển tab</span><b>{tabCount}</b></div>
           </div>
           <p>Đáp án và giải thích sẽ được công bố sau khi kỳ thi kết thúc.</p>
