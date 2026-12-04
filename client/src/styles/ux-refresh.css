@@ -813,3 +813,29 @@ body {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
 }
+
+.logout-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: #657087;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.logout-action:hover {
+  border-color: #cdd7ef;
+  background: #f7f9ff;
+  color: var(--blue);
+}
+
+.logout-action:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
