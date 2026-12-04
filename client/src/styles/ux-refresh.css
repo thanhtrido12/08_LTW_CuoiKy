@@ -1472,25 +1472,25 @@ body {
 }
 
 .login-form .role-tabs {
-  margin: 8px 0;
+  margin: 12px 0;
 }
 
 .login-form > label {
-  margin-top: 18px;
+  margin-top: 20px;
 }
 
 .login-form > .password-requirement {
-  margin: 10px 0 6px;
+  margin: 12px 0 8px;
 }
 
 .login-form > .login-options {
-  margin: 18px 0 6px;
+  margin: 20px 0 8px;
 }
 
 .login-form > .login-button {
-  margin-top: 16px;
+  margin-top: 24px;
 }
 
 .login-form > .auth-switch {
-  margin-top: 22px;
+  margin-top: 24px;
 }
