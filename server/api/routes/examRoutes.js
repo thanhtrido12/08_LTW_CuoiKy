@@ -188,6 +188,9 @@ router.put('/:id', auth(['teacher', 'admin']), async (req, res, next) => {
 
 router.delete('/:id', auth(['teacher', 'admin']), async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'ID đề thi không hợp lệ' })
+    }
     const exam = await Exam.findOne({ _id: req.params.id, deletedAt: null })
     if (!exam) return res.status(404).json({ message: 'Không tìm thấy đề thi' })
     exam.deletedAt = new Date()
@@ -266,6 +269,9 @@ router.post('/:id/submit', auth('student'), async (req, res, next) => {
     if (now - startedAt > exam.durationMinutes * 60000 + 10000) {
       return res.status(403).json({ message: 'Đã vượt quá thời lượng làm bài' })
     }
+    const elapsedSeconds = Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / 1000))
+    const examEndSeconds = Math.max(0, Math.floor((exam.endTime.getTime() - startedAt.getTime()) / 1000))
+    const durationSeconds = Math.min(elapsedSeconds, exam.durationMinutes * 60, examEndSeconds)
     const questions = await Question.find({ _id: { $in: attempt.questionOrder } })
     if (req.body.answers !== undefined && !Array.isArray(req.body.answers)) {
       return res.status(400).json({ message: 'Danh sách câu trả lời không hợp lệ.' })
@@ -310,6 +316,7 @@ router.post('/:id/submit', auth('student'), async (req, res, next) => {
     attempt.answers = details.map(({ questionId, selectedOptions }) => ({ questionId, selectedOptions }))
     attempt.score = score
     attempt.totalCorrect = totalCorrect
+    attempt.durationSeconds = durationSeconds
     attempt.submittedAt = now
     attempt.isAutoSubmitted = isAutoSubmitted
     attempt.status = 'submitted'
@@ -319,6 +326,7 @@ router.post('/:id/submit', auth('student'), async (req, res, next) => {
       score: Math.round(score * 100) / 100,
       totalCorrect,
       totalQuestions: questions.length,
+      durationSeconds,
     })
   } catch (error) {
     next(error)
